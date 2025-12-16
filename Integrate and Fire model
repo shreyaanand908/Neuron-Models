@@ -1,0 +1,73 @@
+% LIF_Final_Plot.m
+% Plot 1: Integrate & Fire Model
+% Features: High threshold (-15mV), 2 Spikes, Detailed Legend Key
+
+clear; clc; close all;
+
+% --- Parameters ---
+R = 10;             
+C = 1;              
+tau = R * C;        
+V_rest = -70;       
+V_thresh = -15;     % High threshold
+V_reset = -75;      
+dt = 0.1;           
+T_total = 50;       
+
+% --- Setup ---
+t = 0:dt:T_total;          
+V = zeros(size(t));        
+V(1) = V_rest;             
+I_ext = zeros(size(t));    
+
+% --- Input Current (10nA from 5ms to 25ms) ---
+I_ext(t >= 5 & t <= 25) = 10.0; 
+
+% --- Simulation Loop ---
+for i = 1:length(t)-1
+    dV = (-(V(i) - V_rest) + R * I_ext(i)) / tau;
+    V(i+1) = V(i) + dV * dt;
+    
+    if V(i+1) >= V_thresh
+        V(i+1) = 20; % Spike visualization height
+        % Force visual spike
+        if i < length(t)-1
+             V(i+1) = 20; 
+        end
+    elseif V(i) == 20
+        V(i+1) = V_reset;
+    end
+    
+    if V(i) == 20
+         V(i+1) = V_reset;
+    end
+end
+
+% --- Visualization ---
+figure('Name', 'LIF Model', 'Color', 'w');
+hold on;
+
+% 1. Input Box (Grey shading at bottom representing current ON)
+h1 = fill([5 25 25 5], [-79 -79 -77 -77], [0.6 0.6 0.6], 'EdgeColor', 'none');
+
+% 2. Membrane Potential
+h2 = plot(t, V, 'b', 'LineWidth', 1.5);
+
+% 3. Threshold Line
+h3 = yline(V_thresh, '--r', 'LineWidth', 1.2);
+
+% 4. Neuron Fire (Star markers at peaks)
+spike_indices = find(V == 20);
+h4 = plot(t(spike_indices), V(spike_indices), 'r*', 'MarkerSize', 10);
+
+% Legend Box
+legend([h1, h2, h3, h4], ...
+       {'Input Voltage/Current', 'Membrane Potential', 'Threshold', 'Neuron Fire'}, ...
+       'Location', 'bestoutside');
+
+title('Integrate & Fire Model (2 Spikes)');
+xlabel('Time (ms)');
+ylabel('Voltage (mV)');
+ylim([-80 30]);
+grid on;
+hold off;
