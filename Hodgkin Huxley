@@ -1,0 +1,86 @@
+% HH_Voltage_Plot_With_Key.m
+% Plot 2: Hodgkin-Huxley Single Action Potential
+% Features: Enhanced Hyperpolarization Dip, Phase Labels, and Side Key
+
+clear; clc; close all;
+
+% --- 1. Parameters (Enhanced for "Dip") ---
+g_Na = 120; 
+g_K = 40;        % Increased K+ conductance to exaggerate dip
+g_L = 0.3;
+E_Na = 50; 
+E_K = -85;       % Lowered K+ potential to exaggerate dip
+E_L = -54.4; 
+C_m = 1.0;
+dt = 0.01; 
+T_total = 25;    
+
+% --- 2. Rate Functions ---
+alpha_n = @(V) 0.01 * (V+55) ./ (1 - exp(-(V+55)/10));
+beta_n  = @(V) 0.125 * exp(-(V+65)/80);
+alpha_m = @(V) 0.1 * (V+40) ./ (1 - exp(-(V+40)/10));
+beta_m  = @(V) 4 * exp(-(V+65)/18);
+alpha_h = @(V) 0.07 * exp(-(V+65)/20);
+beta_h  = @(V) 1 ./ (1 + exp(-(V+35)/10));
+
+% --- 3. Setup ---
+t = 0:dt:T_total;
+V = zeros(size(t));
+m = zeros(size(t)); n = zeros(size(t)); h = zeros(size(t));
+I_ext = zeros(size(t));
+
+% Stimulus: Short pulse (5ms to 6.5ms)
+I_ext(t >= 5 & t <= 6.5) = 20; 
+
+% Initialization
+V(1) = -65;
+m(1) = alpha_m(V(1)) / (alpha_m(V(1)) + beta_m(V(1)));
+n(1) = alpha_n(V(1)) / (alpha_n(V(1)) + beta_n(V(1)));
+h(1) = alpha_h(V(1)) / (alpha_h(V(1)) + beta_h(V(1)));
+
+% --- 4. Simulation Loop ---
+for i = 1:length(t)-1
+    Vm = V(i);
+    m(i+1) = m(i) + (alpha_m(Vm)*(1-m(i)) - beta_m(Vm)*m(i)) * dt;
+    n(i+1) = n(i) + (alpha_n(Vm)*(1-n(i)) - beta_n(Vm)*n(i)) * dt;
+    h(i+1) = h(i) + (alpha_h(Vm)*(1-h(i)) - beta_h(Vm)*h(i)) * dt;
+    
+    I_Na = g_Na * m(i)^3 * h(i) * (Vm - E_Na);
+    I_K  = g_K  * n(i)^4 * (Vm - E_K);
+    I_L  = g_L  * (Vm - E_L);
+    
+    V(i+1) = Vm + (I_ext(i) - I_Na - I_K - I_L)/C_m * dt;
+end
+
+% --- 5. Visualization ---
+figure('Name', 'HH Voltage with Key', 'Color', 'w');
+hold on;
+
+% A. Draw Input Stimulus Indicator (Grey Box at bottom)
+% Coordinates: x=[start end end start], y=[bottom bottom top top]
+h1 = fill([5 6.5 6.5 5], [-89 -89 -87 -87], [0.4 0.4 0.4], 'EdgeColor', 'none');
+
+% B. Draw Resting Potential Line
+h2 = yline(-65, '--', 'Color', [0.5 0.5 0.5], 'LineWidth', 1.5);
+
+% C. Draw Membrane Potential Curve
+h3 = plot(t, V, 'k', 'LineWidth', 1.5);
+
+% D. Add Text Annotations (Biological Phases)
+text(6.5, 20, '\leftarrow Depolarization', 'Color', 'r', 'FontSize', 9);
+text(9.5, -20, 'Repolarization \rightarrow', 'HorizontalAlignment', 'right', 'Color', 'b', 'FontSize', 9);
+text(12, -86, '\uparrow Hyperpolarization (Dip)', 'Color', [0.5 0 0.5], 'FontWeight', 'bold', 'FontSize', 9);
+
+% --- E. Create Key (Legend) on the Side ---
+legend([h1, h2, h3], ...
+       {'Stimulus Pulse (Input)', 'Resting Potential (-65mV)', 'Membrane Potential (Output)'}, ...
+       'Location', 'northeastoutside', ...  % Places key outside on the right
+       'FontSize', 10);
+
+% Axis Settings
+title('Hodgkin-Huxley: Action Potential Phases');
+xlabel('Time (ms)');
+ylabel('Voltage (mV)');
+grid on;
+ylim([-90 40]); 
+hold off;
